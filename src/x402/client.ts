@@ -11,7 +11,21 @@ export class X402PaymentHandler {
   }
 
   /**
-   * Parse WWW-Authenticate header from HTTP 402 Payment Required response
+   * Parse a `WWW-Authenticate` header from an HTTP 402 Payment Required response
+   * into a structured x402 payment requirement.
+   *
+   * The header is expected to be a comma-separated list of `key=value` pairs,
+   * for example: `x402 payee=0xabc, amount=1000, token=0xdef, nonce=n1, expiry=1700000000000`.
+   * Values may be optionally wrapped in double quotes.
+   *
+   * Defaults applied when not present in the header:
+   * - `scheme`: `"x402"`
+   * - `chainId`: `2368`
+   * - `network`: `"kite-testnet"`
+   *
+   * @param headerValue - Raw value of the `WWW-Authenticate` header.
+   * @returns The parsed {@link X402PaymentRequirement}.
+   * @throws {Error} If `headerValue` is empty or whitespace-only.
    */
   public parseChallenge(headerValue: string): X402PaymentRequirement {
     if (!headerValue || headerValue.trim().length === 0) {
@@ -38,7 +52,16 @@ export class X402PaymentHandler {
   }
 
   /**
-   * Generates a signed cryptographic receipt satisfying the x402 challenge
+   * Generate a signed cryptographic receipt that satisfies an x402 payment
+   * challenge.
+   *
+   * The receipt is signed with an HMAC-SHA256 digest over the receipt ID, payer
+   * address, payee, amount, nonce, and issuance timestamp using the handler's
+   * private key. The returned receipt can be transmitted to the payee for
+   * verification via {@link verifyReceipt}.
+   *
+   * @param req - The payment requirement produced by {@link parseChallenge}.
+   * @returns A signed {@link X402Receipt} bound to the current account address.
    */
   public generateReceipt(req: X402PaymentRequirement): X402Receipt {
     const receiptId = `rcpt_${crypto.randomBytes(12).toString("hex")}`;
@@ -57,7 +80,16 @@ export class X402PaymentHandler {
   }
 
   /**
-   * Verifies receipt authenticity on payee side
+   * Verify a receipt on the payee side against the original payment
+   * requirement.
+   *
+   * A receipt is considered valid when the payee matches (case-insensitively),
+   * the paid amount covers the required amount, the requirement has not expired,
+   * and a non-empty signature is present.
+   *
+   * @param receipt - The receipt to validate.
+   * @param req - The original payment requirement to validate against.
+   * @returns `true` if the receipt satisfies the requirement, otherwise `false`.
    */
   public verifyReceipt(receipt: X402Receipt, req: X402PaymentRequirement): boolean {
     if (receipt.payee.toLowerCase() !== req.payee.toLowerCase()) return false;

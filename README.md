@@ -39,6 +39,12 @@
 [ AgentDataSanitizer Verified Execution & State Anchor ]
 ```
 
+### Verification Flow
+
+1. The gateway rejects unpaid requests with an HTTP 402 challenge.
+2. The client signs an x402 receipt on Kite Chain and retries with the `X-Payment-Receipt` header.
+3. The gateway verifies the receipt signature and expiry window before executing; malformed or expired receipts fail closed without mutating engine state.
+
 ---
 
 ## 📦 Installation

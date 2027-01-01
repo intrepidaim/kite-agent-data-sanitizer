@@ -89,4 +89,43 @@ export class AgentDataSanitizer {
     }
     return { totalRecords: this.records.size, verifiedCount: verified };
   }
+
+  /**
+   * Self-check asserting receipt-backed records are marked `VERIFIED` while
+   * receipt-less records stay `PENDING`, and that digests are SHA-256 hex.
+   *
+   * @returns `true` when all invariants hold; throws otherwise.
+   */
+  public static assertReceiptStatusInvariants(): boolean {
+    const sanitizer = new AgentDataSanitizer(
+      { agentId: "agent_test", accountAddress: "0x0000000000000000000000000000000000000000" } as AgentConfig,
+      "0x" + "1".repeat(64)
+    );
+
+    const pending = sanitizer.processOperation({ prompt: "hello" });
+    if (pending.status !== "PENDING") {
+      throw new Error(`Expected PENDING without receipt, got ${pending.status}`);
+    }
+    if (!/^[0-9a-f]{64}$/.test(pending.payloadDigest)) {
+      throw new Error("Expected payloadDigest to be a 64-char SHA-256 hex string");
+    }
+
+    const verified = sanitizer.processOperation(
+      { prompt: "hello" },
+      { txHash: "0xabc", amount: "1", settled: true } as unknown as X402Receipt
+    );
+    if (verified.status !== "VERIFIED") {
+      throw new Error(`Expected VERIFIED with receipt, got ${verified.status}`);
+    }
+    if (verified.payloadDigest !== pending.payloadDigest) {
+      throw new Error("Expected identical payloads to produce identical digests");
+    }
+
+    const stats = sanitizer.getStats();
+    if (stats.totalRecords !== 2 || stats.verifiedCount !== 1) {
+      throw new Error(`Unexpected stats: ${JSON.stringify(stats)}`);
+    }
+
+    return true;
+  }
 }

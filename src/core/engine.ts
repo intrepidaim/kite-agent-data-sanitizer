@@ -39,6 +39,17 @@ export class AgentDataSanitizer {
   }
 
   /**
+   * Compute a stable SHA-256 hex digest for an operation payload.
+   *
+   * @param payload - Arbitrary operation payload to fingerprint.
+   * @returns The 64-character lowercase SHA-256 hex digest of the serialized payload.
+   */
+  private static computePayloadDigest(payload: Record<string, unknown>): string {
+    const payloadStr = JSON.stringify(payload);
+    return crypto.createHash("sha256").update(payloadStr).digest("hex");
+  }
+
+  /**
    * Process a single operation payload and persist an execution record for it.
    *
    * The payload is serialized and hashed with SHA-256 to produce a stable
@@ -51,8 +62,7 @@ export class AgentDataSanitizer {
    */
   public processOperation(payload: Record<string, unknown>, receipt?: X402Receipt): ExecutionRecord {
     const id = `op_${crypto.randomBytes(8).toString("hex")}`;
-    const payloadStr = JSON.stringify(payload);
-    const digest = crypto.createHash("sha256").update(payloadStr).digest("hex");
+    const digest = AgentDataSanitizer.computePayloadDigest(payload);
 
     const record: ExecutionRecord = {
       id,
